@@ -46,4 +46,4 @@ No install, no build step, no dependencies.
 
 - The note labels in the step cells were recently made larger and higher contrast for readability.
 - The layout targets a 1080p viewport with no scrolling and adapts to smaller screens.
-- Web MIDI needs a browser that supports it and a secure context (HTTPS or `localhost`)
+- Web MIDI needs a browser that supports it and a secure context (HTTPS or `localhost`).

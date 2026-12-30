@@ -214,6 +214,20 @@
     .seq-play:hover { background: rgba(157, 255, 174, .16); }
     .seq-play[aria-pressed="true"] { background: var(--lcd-ink); color: #07170f; text-shadow: none; box-shadow: 0 0 10px rgba(157, 255, 174, .55); }
     .seq-info { font-size: 7.5px; font-weight: 700; letter-spacing: .08em; color: var(--lcd-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .seq-len {
+      margin-left: auto; flex: none; display: inline-flex; align-items: center; gap: 4px;
+      font: 800 7.5px/1 var(--font-mono); letter-spacing: .08em; color: var(--lcd-ink);
+      text-shadow: 0 0 6px rgba(157, 255, 174, .35); white-space: nowrap; cursor: pointer;
+    }
+    .seq-len input {
+      width: 30px; height: 16px; padding: 0; border: 1.5px solid var(--lcd-ink); border-radius: 999px;
+      background: rgba(4, 14, 10, .65); color: var(--lcd-ink);
+      font: 800 8px/1 var(--font-mono); text-align: center; cursor: text;
+      appearance: textfield; -moz-appearance: textfield;
+    }
+    .seq-len input::-webkit-outer-spin-button,
+    .seq-len input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+    .seq-len input:focus-visible { outline: 2px solid var(--lcd-ink); outline-offset: 1px; }
     .seq-grid { display: flex; gap: 3px; min-width: 0; overflow-x: auto; padding-bottom: 1px; scrollbar-width: thin; scrollbar-color: rgba(157, 255, 174, .4) transparent; }
     .seq-step { flex: 1 1 0; min-width: 31px; display: flex; flex-direction: column; gap: 2px; }
     .step-note, .step-gate, .step-accent {
@@ -234,6 +248,7 @@
     .step-accent[aria-pressed="true"] { opacity: 1; background: var(--yellow); border-color: var(--yellow); color: #1b1606; box-shadow: 0 0 6px rgba(239, 179, 49, .45); }
     .seq-step.is-current .step-note { background: rgba(157, 255, 174, .26); border-color: var(--lcd-ink); }
     .seq-step.is-current .step-gate[aria-pressed="false"] { border-color: var(--lcd-ink); }
+    .seq-step.is-outside { opacity: .3; }
 
     /* ---------- LCD FX panel ---------- */
     .fx-panel { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 14px; align-content: center; min-width: 0; }
@@ -637,7 +652,7 @@
       </label>
       <div class="midi-box">
         <span class="midi-led" id="midiLed" aria-hidden="true"></span>
-        <select id="midiSelect" aria-label="MIDI input device" disabled><option value="all">MIDI</option></select>
+        <select id="midiSelect" aria-label="MIDI input device" disabled><option value="none">NONE</option><option value="all">ALL</option></select>
         <span id="midiStatus">MIDI OFF</span>
       </div>
       <button class="power" id="powerBtn" type="button" aria-pressed="false" title="Toggle sound">
@@ -664,8 +679,9 @@
         <div class="seq-wrap">
           <div class="seq-view" id="seqView">
             <div class="seq-head">
-              <button class="seq-play" id="seqPlay" type="button" aria-pressed="false" title="Play or stop the 16-step sequencer (Space)"><span id="seqPlayIcon" aria-hidden="true">▶</span> SEQ</button>
+              <button class="seq-play" id="seqPlay" type="button" aria-pressed="false" title="Play or stop the step sequencer (Space)"><span id="seqPlayIcon" aria-hidden="true">▶</span> SEQ</button>
               <span class="seq-info" id="seqInfo">120 BPM · 16TH STEPS · DRAG OR WHEEL: PITCH · CLICK: PREVIEW</span>
+              <label class="seq-len" for="seqLength">STEPS<input id="seqLength" type="number" min="1" max="16" step="1" value="16" inputmode="numeric" aria-label="Sequence length in steps"></label>
             </div>
             <div class="seq-grid" id="seqGrid" role="group" aria-label="16-step sequencer"></div>
           </div>
@@ -1400,6 +1416,7 @@ registerProcessor('pocket-chip-synth', PocketChipProcessor);
     arpMode: 'off', arpDiv: '1/16', arpTiming: 'norm', arpGate: 60, arpOct: 1,
     bpm: 120, volume: 0.7, octaveShift: 0,
     fxCutoff: 12000, fxRes: 0.7, fxDelayMs: 250, fxDelayFeedback: 0, fxChorus: 0,
+    seqLength: 16,
     lcdPanel: 'seq',
     preset: null
   };
@@ -1448,6 +1465,7 @@ registerProcessor('pocket-chip-synth', PocketChipProcessor);
   const seqPlay = $('#seqPlay');
   const seqPlayIcon = $('#seqPlayIcon');
   const seqInfo = $('#seqInfo');
+  const seqLengthInput = $('#seqLength');
   const seqView = $('#seqView');
   const fxPanel = $('#fxPanel');
   const tabSeq = $('#tabSeq');
@@ -2002,7 +2020,7 @@ registerProcessor('pocket-chip-synth', PocketChipProcessor);
       attackMs: state.attackMs, decayMs: state.decayMs, sustainPct: state.sustainPct, releaseMs: state.releaseMs,
       velSens: state.velSens,
       arpMode: state.arpMode, arpDiv: state.arpDiv, arpTiming: state.arpTiming, arpGate: state.arpGate, arpOct: state.arpOct,
-      bpm: state.bpm, volume: state.volume,
+      bpm: state.bpm, volume: state.volume, seqLength: state.seqLength,
       fxCutoff: state.fxCutoff, fxRes: state.fxRes, fxDelayMs: state.fxDelayMs,
       fxDelayFeedback: state.fxDelayFeedback, fxChorus: state.fxChorus
     };
@@ -2028,6 +2046,7 @@ registerProcessor('pocket-chip-synth', PocketChipProcessor);
     state.arpOct = Math.round(clampNum(d.arpOct, 1, 3, state.arpOct));
     state.bpm = Math.round(clampNum(d.bpm, BPM_MIN, BPM_MAX, state.bpm));
     state.volume = clampNum(d.volume, 0, 1, state.volume);
+    state.seqLength = Math.round(clampNum(d.seqLength, 1, SEQ_STEP_COUNT, SEQ_STEP_COUNT));
     state.fxCutoff = clampNum(d.fxCutoff, 200, 12000, state.fxCutoff);
     state.fxRes = clampNum(d.fxRes, 0.7, 10, state.fxRes);
     state.fxDelayMs = clampNum(d.fxDelayMs, 50, 700, state.fxDelayMs);
@@ -2040,6 +2059,8 @@ registerProcessor('pocket-chip-synth', PocketChipProcessor);
     for (const key in params) pushParam(key, params[key]);
     applyVolume();
     bpmInput.value = String(state.bpm);
+    seqLengthInput.value = String(state.seqLength);
+    syncSeqLengthUI();
     syncEnvUI();
     syncPwmRateUI();
     syncVelSensUI();
@@ -2203,6 +2224,24 @@ registerProcessor('pocket-chip-synth', PocketChipProcessor);
     for (let i = 0; i < seqStepEls.length; i++) seqStepEls[i].classList.toggle('is-current', i === index);
   }
 
+  function syncSeqLengthUI() {
+    for (let i = 0; i < seqStepEls.length; i++) {
+      const outside = i >= state.seqLength;
+      seqStepEls[i].classList.toggle('is-outside', outside);
+      if (outside) seqStepEls[i].classList.remove('is-current');
+    }
+  }
+
+  function setSeqLength(value) {
+    const next = Math.round(clampNum(value, 1, SEQ_STEP_COUNT, state.seqLength));
+    state.seqLength = next;
+    if (seqIndex >= next) {
+      seqIndex = 0;
+      if (seqPlaying) highlightSeq(-1);
+    }
+    syncSeqLengthUI();
+  }
+
   function clearSeqTimers() {
     if (seqTimer) { clearTimeout(seqTimer); seqTimer = null; }
     for (const id of seqOffTimers) clearTimeout(id);
@@ -2267,7 +2306,7 @@ registerProcessor('pocket-chip-synth', PocketChipProcessor);
       }, stepMs * 0.82);
       seqOffTimers.add(offId);
     }
-    seqIndex = (i + 1) % SEQ_STEP_COUNT;
+    seqIndex = (i + 1) % state.seqLength;
     seqNextAt += stepMs;
     const now = performance.now();
     if (seqNextAt < now - stepMs) seqNextAt = now;
@@ -2285,6 +2324,7 @@ registerProcessor('pocket-chip-synth', PocketChipProcessor);
     }
     const ok = await ensureAudio();
     if (!ok) return;
+    releaseMidiNotes();
     seqPlaying = true;
     seqIndex = 0;
     seqNextAt = performance.now();
@@ -2325,6 +2365,7 @@ registerProcessor('pocket-chip-synth', PocketChipProcessor);
   }
 
   function onMidiMessage(event, input) {
+    if (midiSelected === 'none') return;
     const only = selectedMidiInput();
     if (only && only !== input) return;
     const data = event.data;
@@ -2332,6 +2373,8 @@ registerProcessor('pocket-chip-synth', PocketChipProcessor);
     const status = data[0] & 0xf0;
     const d1 = data[1] & 0x7f;
     const d2 = data.length > 2 ? (data[2] & 0x7f) : 0;
+    // Ignore MIDI notes while the step sequencer plays, so a background tab does not double-trigger.
+    if (seqPlaying && (status === 0x90 || status === 0x80)) return;
     if (status === 0x90 && d2 > 0) {
       const note = Math.max(0, Math.min(127, d1 + state.octaveShift * 12));
       const vel = midiVelocityGain(d2);
@@ -2351,6 +2394,15 @@ registerProcessor('pocket-chip-synth', PocketChipProcessor);
     }
   }
 
+  function updateMidiStatus() {
+    if (midiSelected === 'none') { setMidiStatus('MIDI OFF'); return; }
+    setMidiStatus(midiInputs.length === 0 ? 'NO DEVICE' : (midiInputs.length === 1 ? '1 DEVICE' : midiInputs.length + ' DEVICES'));
+  }
+
+  function syncMidiLed() {
+    midiLed.classList.toggle('is-on', midiSelected !== 'none' && midiInputs.length > 0);
+  }
+
   function refreshMidiInputs() {
     midiInputs = [];
     if (midiAccess && midiAccess.inputs) {
@@ -2360,25 +2412,17 @@ registerProcessor('pocket-chip-synth', PocketChipProcessor);
       });
     }
     midiSelect.innerHTML = '';
-    const allOpt = document.createElement('option');
-    allOpt.value = 'all';
-    allOpt.textContent = 'ALL';
-    midiSelect.appendChild(allOpt);
+    addOption(midiSelect, 'none', 'NONE');
+    addOption(midiSelect, 'all', 'ALL');
     midiInputs.forEach((input, i) => {
-      const opt = document.createElement('option');
-      opt.value = input.id;
-      opt.textContent = input.name || ('INPUT ' + (i + 1));
-      midiSelect.appendChild(opt);
+      addOption(midiSelect, input.id, input.name || ('INPUT ' + (i + 1)));
     });
-    if (midiInputs.length && midiSelected !== 'all' && midiInputs.some((inp) => inp.id === midiSelected)) {
-      midiSelect.value = midiSelected;
-    } else {
-      midiSelected = 'all';
-      midiSelect.value = 'all';
-    }
+    const valid = midiSelected === 'none' || midiSelected === 'all' || midiInputs.some((inp) => inp.id === midiSelected);
+    if (!valid) midiSelected = 'all';
+    midiSelect.value = midiSelected;
     midiSelect.disabled = midiInputs.length === 0;
-    midiLed.classList.toggle('is-on', midiInputs.length > 0);
-    setMidiStatus(midiInputs.length === 0 ? 'NO DEVICE' : (midiInputs.length === 1 ? '1 DEVICE' : midiInputs.length + ' DEVICES'));
+    syncMidiLed();
+    updateMidiStatus();
     releaseMidiNotes();
   }
 
@@ -2540,6 +2584,22 @@ registerProcessor('pocket-chip-synth', PocketChipProcessor);
   });
   bpmInput.addEventListener('blur', () => { bpmInput.value = String(state.bpm); });
 
+  seqLengthInput.addEventListener('input', () => {
+    if (seqLengthInput.value === '') return;
+    const raw = Number(seqLengthInput.value);
+    if (!Number.isFinite(raw)) return;
+    setSeqLength(raw);
+    markCustom();
+  });
+  seqLengthInput.addEventListener('change', () => {
+    const raw = Number(seqLengthInput.value);
+    const value = (seqLengthInput.value !== '' && Number.isFinite(raw)) ? raw : state.seqLength;
+    setSeqLength(value);
+    seqLengthInput.value = String(state.seqLength);
+    markCustom();
+  });
+  seqLengthInput.addEventListener('blur', () => { seqLengthInput.value = String(state.seqLength); });
+
   octDown.addEventListener('click', () => shiftOctave(-1));
   octUp.addEventListener('click', () => shiftOctave(1));
 
@@ -2628,6 +2688,8 @@ registerProcessor('pocket-chip-synth', PocketChipProcessor);
   midiSelect.addEventListener('change', () => {
     releaseMidiNotes();
     midiSelected = midiSelect.value;
+    syncMidiLed();
+    updateMidiStatus();
   });
 
   volumeEl.addEventListener('input', () => {
@@ -2878,6 +2940,8 @@ registerProcessor('pocket-chip-synth', PocketChipProcessor);
   buildKeyboard();
   updateOctaveUI();
   buildSequencer();
+  seqLengthInput.value = String(state.seqLength);
+  syncSeqLengthUI();
   setLcdPanel('seq');
   updatePowerUI();
   initMidi();
