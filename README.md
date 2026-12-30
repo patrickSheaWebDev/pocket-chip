@@ -4,6 +4,8 @@ A retro handheld-style 8-bit chiptune synth that runs in one HTML file.
 
 **This is my first project made with Freebuff.** I used Freebuff to build, fix, and test this synth. It was a learning project for me, and Freebuff helped me ship it.
 
+https://patricksheawebdev.github.io/pocket-chip/
+
 ## Run it
 
 No install, no build step, no dependencies.
