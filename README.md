@@ -17,7 +17,7 @@ No install, no build step, no dependencies.
 
 ## Features
 
-- **4 channels:** pulse (12.5%, 25%, 50%, and PWM with adjustable rate), triangle, sawtooth, and LFSR noise.
+- **4 oscillator waveforms:** pulse (12.5%, 25%, 50%, and PWM with adjustable rate), triangle, sawtooth, and LFSR noise.
 - **ADSR envelope** with velocity sensitivity control.
 - **Arpeggiator:** off, up, down, up-down, down-up, converge, diverge, random, as played. Synced to BPM with 1/2 to 1/32 rates, normal/triplet/dotted timing, 1 to 3 octave range, and gate control.
 - **16-step sequencer:** 16th-note steps synced to BPM. Drag a note cell up or down to change pitch, use the mouse wheel over a cell, or click to hear a preview. Each step has a gate and accent toggle.
